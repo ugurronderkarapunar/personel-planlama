@@ -40,6 +40,8 @@ with guarded():
             rows = st.session_state.get("rows", [])
             if not rows:
                 st.warning("Bu gün için uygun aday bulunamadı. (ERR-PLN-004 kaydedildi.)")
+                with st.expander("Neden elendi? (her personel için)", expanded=True):
+                    st.dataframe(service.explain_for(vid, day), use_container_width=True, hide_index=True)
             for r in rows:
                 p = r["person"]
                 score = "puansız" if r["score"] is None else f"puan {r['score']:.1f}"
