@@ -57,7 +57,8 @@ def ineligible_reason(person: dict, vessel: dict, d: date, ctx: dict):
     pid = person["id"]
     if person["role"] != "Yağcı":
         return "yağcı değil"
-    if wd not in person.get("shift_days", []):
+    # İzinci personelin sabit vardiya günü yoktur; izinden dönen kişinin yerine her gün gidebilir.
+    if person["status"] != IZINCI and wd not in person.get("shift_days", []):
         return "vardiya günü değil"
     if person.get("off_day") == wd:
         return "haftalık izin günü"
