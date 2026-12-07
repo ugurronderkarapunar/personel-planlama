@@ -30,7 +30,8 @@ def test_off_day_blocks():
 
 
 def test_not_shift_day_blocks():
-    p = person("p1", shift_days=[1, 2, 3])
+    # Vardiya günü kuralı İzinci dışındaki (sabit vardiya günü olan) personel için geçerlidir.
+    p = person("p1", status="Tersane Nöbet", status_days=[], shift_days=[1, 2, 3])
     assert ineligible_reason(p, VESSEL, MON, ctx([p])) == "vardiya günü değil"
 
 
@@ -131,3 +132,17 @@ def test_explain_reports_reason_per_person():
     p = person("p1", off_day=0)
     out = explain(VESSEL, MON, ctx([p]))
     assert out[0]["Sonuç"] == "Elendi: haftalık izin günü"
+
+
+def test_izinci_can_work_any_day_without_shift_days():
+    # İzinci personelin sabit vardiya günü yok; izne çıkanın yerine her gün gidebilir.
+    p = person("p1", status="İzinci", shift_days=[])
+    assert ineligible_reason(p, VESSEL, MON, ctx([p])) is None
+
+
+def test_izinci_still_blocked_by_off_day_and_leave():
+    p = person("p1", status="İzinci", shift_days=[], off_day=0)
+    assert ineligible_reason(p, VESSEL, MON, ctx([p])) == "haftalık izin günü"
+    q = person("p2", status="İzinci", shift_days=[])
+    leaves = [{"person_id": "p2", "start": "2026-12-07", "end": "2026-12-07"}]
+    assert ineligible_reason(q, VESSEL, MON, ctx([q], leaves=leaves)) == "izinli"
