@@ -47,7 +47,7 @@ def person_fields(prefix, e, vname, mname):
     role = st.selectbox("Rol", ROLES,
                         index=ROLES.index(e["role"]) if e.get("role") in ROLES else 0,
                         key=f"{prefix}_role")
-    shift_days = day_selector("Vardiya günleri (en fazla 3, ardışık olamaz)", f"{prefix}_shift",
+    shift_days = day_selector("Vardiya günleri (en fazla 3, ardışık olamaz; İzinci için boş bırakın)", f"{prefix}_shift",
                               e.get("shift_days", []))
     off_opts = list(range(7))
     off_day = st.selectbox("Haftalık izin günü", off_opts,
