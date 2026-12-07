@@ -1,0 +1,68 @@
+import streamlit as st
+
+from core import storage
+from core.errors import AppError
+from core.text import upper_tr  # noqa: F401  (gemi adları için de tutarlı biçim)
+from core.ui import guarded
+
+st.header("🚢 Gemi ve Makine")
+
+with guarded():
+    db = storage.load()
+    machines = db["machine_types"]
+    mname = {m["id"]: m["name"] for m in machines}
+
+    st.subheader("Makine tipleri")
+    with st.form("add_machine", clear_on_submit=True):
+        new_machine = st.text_input("Yeni makine tipi")
+        if st.form_submit_button("Makine ekle"):
+            if not new_machine.strip():
+                raise AppError("ERR-PLN-003", "Makine tipi boş olamaz")
+            storage.add("machine_types", {"name": new_machine.strip()})
+            st.success("Makine tipi eklendi.")
+    for m in machines:
+        c1, c2 = st.columns([4, 1])
+        c1.write(f"• {m['name']}")
+        if c2.button("Sil", key=f"del_m_{m['id']}"):
+            storage.delete("machine_types", m["id"])
+            st.success(f"{m['name']} silindi. Listeyi yenilemek için sayfayı yenileyin.")
+
+    st.subheader("Gemiler")
+
+    def vessel_fields(prefix, e):
+        name = st.text_input("Gemi adı", value=e.get("name", ""), key=f"{prefix}_name")
+        loc_opts = ["Tersanede", "Dışarıda"]
+        loc = st.selectbox("Konum", loc_opts,
+                           index=loc_opts.index(e["location"]) if e.get("location") in loc_opts else 0,
+                           key=f"{prefix}_loc")
+        mids = [mid for mid in e.get("machine_type_ids", []) if mid in mname]
+        machine_ids = st.multiselect("Makine tipleri", list(mname), default=mids,
+                                     format_func=lambda i: mname[i], key=f"{prefix}_mach")
+        return name, loc, machine_ids
+
+    with st.form("add_vessel", clear_on_submit=True):
+        name, loc, machine_ids = vessel_fields("add_v", {})
+        if st.form_submit_button("Gemi ekle"):
+            if not name.strip():
+                raise AppError("ERR-PLN-003", "Gemi adı boş olamaz")
+            storage.add("vessels", {"name": name.strip(), "location": loc, "machine_type_ids": machine_ids})
+            st.success("Gemi eklendi.")
+
+    vessels = db["vessels"]
+    if vessels:
+        vid = st.selectbox("Düzenlenecek gemi", [v["id"] for v in vessels],
+                           format_func=lambda i: next(v["name"] for v in vessels if v["id"] == i))
+        current = next(v for v in vessels if v["id"] == vid)
+        with st.form(f"edit_vessel_{vid}"):
+            name, loc, machine_ids = vessel_fields(f"edit_{vid}", current)
+            if st.form_submit_button("Güncelle"):
+                if not name.strip():
+                    raise AppError("ERR-PLN-003", "Gemi adı boş olamaz")
+                storage.update("vessels", vid, {"name": name.strip(), "location": loc,
+                                                "machine_type_ids": machine_ids})
+                st.success("Gemi güncellendi.")
+        if st.button("Bu geminin kaydını sil", key=f"del_v_{vid}"):
+            storage.delete("vessels", vid)
+            st.success("Gemi silindi. Listeyi yenilemek için sayfayı yenileyin.")
+    else:
+        st.info("Henüz gemi yok.")
