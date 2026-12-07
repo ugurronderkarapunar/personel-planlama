@@ -44,3 +44,29 @@ def confirm(person_id: str, vessel_id: str, d: date) -> None:
                                 "date": d.isoformat(), "kind": "calisti"})
     storage.add("assignments", {"person_id": person_id, "vessel_id": vessel_id,
                                 "date": (d + timedelta(days=1)).isoformat(), "kind": "cikis"})
+
+
+def ensure_machine_types(selected_ids: list, new_names_text: str) -> list:
+    """Seçilen makine id'lerine, yazılan yeni makine adlarını ekleyip id listesi döner.
+
+    Yeni adlar virgülle ayrılır. Aynı isim (Türkçe büyük/küçük harf farkı gözetmeden)
+    zaten varsa yeniden oluşturulmaz, mevcut kayıt kullanılır.
+    """
+    from core.text import upper_tr
+
+    db = storage.load()
+    existing = {upper_tr(m["name"]): m["id"] for m in db["machine_types"]}
+    ids = list(selected_ids)
+    for raw in new_names_text.split(","):
+        name = " ".join(raw.split())
+        if not name:
+            continue
+        key = upper_tr(name)
+        if key in existing:
+            mid = existing[key]
+        else:
+            mid = storage.add("machine_types", {"name": name})["id"]
+            existing[key] = mid
+        if mid not in ids:
+            ids.append(mid)
+    return ids
