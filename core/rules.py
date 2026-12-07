@@ -103,3 +103,13 @@ def suggest(vessel: dict, d: date, ctx: dict, excluded_ids=frozenset()) -> list:
         r["person"]["name"],
     ))
     return rows[:TOP_N]
+
+
+def explain(vessel: dict, d: date, ctx: dict) -> list:
+    """Her yağcı için uygun/elenme nedenini döner. Tanılama için kullanılır."""
+    out = []
+    for p in ctx["personnel"]:
+        reason = ineligible_reason(p, vessel, d, ctx)
+        out.append({"Personel": p["name"], "Durum": p["status"],
+                    "Sonuç": "Uygun" if reason is None else f"Elendi: {reason}"})
+    return out
