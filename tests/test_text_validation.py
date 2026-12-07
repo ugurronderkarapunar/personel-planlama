@@ -34,3 +34,14 @@ def test_off_day_cannot_be_shift_day():
     with pytest.raises(AppError):
         validate_person(name="x", role="Yağcı", shift_days=[0, 2], off_day=2, status="İzinci",
                         vessel_id=None, status_days=[], past_vessel_ids=[], past_machine_type_ids=[])
+
+
+def test_ensure_machine_types_creates_and_dedupes(tmp_path, monkeypatch):
+    from core import storage, service
+    monkeypatch.setattr(storage, "DB_PATH", tmp_path / "db.json")
+    m1 = storage.add("machine_types", {"name": "Ana Makine"})["id"]
+    ids = service.ensure_machine_types([m1], "ana makine, Jeneratör ,  , jeneratör")
+    db = storage.load()
+    names = sorted(m["name"] for m in db["machine_types"])
+    assert names == ["Ana Makine", "Jeneratör"]  # ana makine tekrar oluşmadı, jeneratör bir kez
+    assert ids[0] == m1 and len(ids) == 2
