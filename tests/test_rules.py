@@ -124,3 +124,10 @@ def test_empty_returns_empty_list():
 def test_excluded_ids_are_skipped():
     p = person("p1")
     assert suggest(VESSEL, MON, ctx([p]), excluded_ids={"p1"}) == []
+
+
+def test_explain_reports_reason_per_person():
+    from core.rules import explain
+    p = person("p1", off_day=0)
+    out = explain(VESSEL, MON, ctx([p]))
+    assert out[0]["Sonuç"] == "Elendi: haftalık izin günü"
