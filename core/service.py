@@ -70,3 +70,9 @@ def ensure_machine_types(selected_ids: list, new_names_text: str) -> list:
         if mid not in ids:
             ids.append(mid)
     return ids
+
+
+def explain_for(vessel_id: str, d: date) -> list:
+    from core.rules import explain
+    ctx = get_context()
+    return explain(_find(ctx["vessels"], vessel_id), d, ctx)
