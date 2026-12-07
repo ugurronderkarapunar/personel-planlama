@@ -1,8 +1,8 @@
 import streamlit as st
 
-from core import storage
+from core import service, storage
 from core.errors import AppError
-from core.text import upper_tr  # noqa: F401  (gemi adları için de tutarlı biçim)
+from core.text import upper_tr
 from core.ui import guarded
 
 st.header("🚢 Gemi ve Makine")
@@ -14,12 +14,12 @@ with guarded():
 
     st.subheader("Makine tipleri")
     with st.form("add_machine", clear_on_submit=True):
-        new_machine = st.text_input("Yeni makine tipi")
+        new_machine = st.text_input("Yeni makine tipi (virgülle birden fazla yazabilirsiniz)")
         if st.form_submit_button("Makine ekle"):
             if not new_machine.strip():
                 raise AppError("ERR-PLN-003", "Makine tipi boş olamaz")
-            storage.add("machine_types", {"name": new_machine.strip()})
-            st.success("Makine tipi eklendi.")
+            service.ensure_machine_types([], new_machine)
+            st.success("Makine tipi(leri) eklendi.")
     for m in machines:
         c1, c2 = st.columns([4, 1])
         c1.write(f"• {m['name']}")
@@ -36,17 +36,20 @@ with guarded():
                            index=loc_opts.index(e["location"]) if e.get("location") in loc_opts else 0,
                            key=f"{prefix}_loc")
         mids = [mid for mid in e.get("machine_type_ids", []) if mid in mname]
-        machine_ids = st.multiselect("Makine tipleri", list(mname), default=mids,
+        machine_ids = st.multiselect("Mevcut makine tiplerinden seç", list(mname), default=mids,
                                      format_func=lambda i: mname[i], key=f"{prefix}_mach")
-        return name, loc, machine_ids
+        new_machines = st.text_input("Yeni makine tipi ekle (virgülle ayırın, gemiyle birlikte kaydedilir)",
+                                     key=f"{prefix}_newmach")
+        return name, loc, machine_ids, new_machines
 
     with st.form("add_vessel", clear_on_submit=True):
-        name, loc, machine_ids = vessel_fields("add_v", {})
+        name, loc, machine_ids, new_machines = vessel_fields("add_v", {})
         if st.form_submit_button("Gemi ekle"):
-            if not name.strip():
+            if not upper_tr(name):
                 raise AppError("ERR-PLN-003", "Gemi adı boş olamaz")
-            storage.add("vessels", {"name": name.strip(), "location": loc, "machine_type_ids": machine_ids})
-            st.success("Gemi eklendi.")
+            ids = service.ensure_machine_types(machine_ids, new_machines)
+            storage.add("vessels", {"name": upper_tr(name), "location": loc, "machine_type_ids": ids})
+            st.success("Gemi ve makine tipleri kaydedildi.")
 
     vessels = db["vessels"]
     if vessels:
@@ -54,12 +57,12 @@ with guarded():
                            format_func=lambda i: next(v["name"] for v in vessels if v["id"] == i))
         current = next(v for v in vessels if v["id"] == vid)
         with st.form(f"edit_vessel_{vid}"):
-            name, loc, machine_ids = vessel_fields(f"edit_{vid}", current)
+            name, loc, machine_ids, new_machines = vessel_fields(f"edit_{vid}", current)
             if st.form_submit_button("Güncelle"):
-                if not name.strip():
+                if not upper_tr(name):
                     raise AppError("ERR-PLN-003", "Gemi adı boş olamaz")
-                storage.update("vessels", vid, {"name": name.strip(), "location": loc,
-                                                "machine_type_ids": machine_ids})
+                ids = service.ensure_machine_types(machine_ids, new_machines)
+                storage.update("vessels", vid, {"name": upper_tr(name), "location": loc, "machine_type_ids": ids})
                 st.success("Gemi güncellendi.")
         if st.button("Bu geminin kaydını sil", key=f"del_v_{vid}"):
             storage.delete("vessels", vid)
